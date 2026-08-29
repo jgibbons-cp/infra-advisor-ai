@@ -66,7 +66,7 @@ _STATE_NAME_TO_ABBREV = {
 
 
 class ContractAwardsInput(BaseModel):
-    query: str
+    query: str | None = None
     geography: Optional[str] = None        # state abbreviation or city
     naics_codes: Optional[List[str]] = None
     agency_names: Optional[List[str]] = None
@@ -92,6 +92,25 @@ def _derive_naics(query: str) -> list[str]:
                     codes.append(c)
                     seen.add(c)
     return codes if codes else list(_ALL_NAICS)
+
+
+def _derive_query(naics_codes: list[str] | None, geography: str | None) -> str:
+    """Build a useful USASpending keyword query when the LLM omits one."""
+    normalized_codes = [code.strip() for code in naics_codes or [] if code and code.strip()]
+    if normalized_codes:
+        code_set = set(normalized_codes)
+        terms: list[str] = []
+        seen: set[str] = set()
+        for term, term_codes in _NAICS_MAP.items():
+            if term not in seen and code_set.intersection(term_codes):
+                terms.append(term)
+                seen.add(term)
+        return " ".join(terms) if terms else " ".join(normalized_codes)
+
+    if geography and geography.strip():
+        return geography.strip()
+
+    return "infrastructure"
 
 
 def _extract_state(geography: str) -> str | None:
@@ -158,13 +177,16 @@ async def get_contract_awards(input_data: ContractAwardsInput) -> list | dict:
     date_from = input_data.date_from or (today - timedelta(days=730)).isoformat()
     date_to = input_data.date_to or today.isoformat()
 
+    query = input_data.query.strip() if input_data.query else ""
+    search_query = query or _derive_query(input_data.naics_codes, input_data.geography)
+
     # Derive keywords from query (words longer than 3 chars)
-    keywords = [w for w in input_data.query.split() if len(w) > 3]
+    keywords = [w for w in search_query.split() if len(w) > 3]
     if not keywords:
-        keywords = [input_data.query]
+        keywords = [search_query]
 
     # Resolve NAICS codes
-    naics_codes = input_data.naics_codes if input_data.naics_codes else _derive_naics(input_data.query)
+    naics_codes = input_data.naics_codes if input_data.naics_codes else _derive_naics(search_query)
 
     # Build filters
     filters: dict[str, Any] = {

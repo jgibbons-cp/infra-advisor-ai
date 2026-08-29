@@ -353,7 +353,7 @@ async def get_procurement_opportunities(
 
 @mcp.tool()
 async def get_contract_awards(
-    query: str,
+    query: str | None = None,
     geography: str | None = None,
     naics_codes: list[str] | None = None,
     agency_names: list[str] | None = None,
@@ -375,6 +375,8 @@ async def get_contract_awards(
     Do NOT use for: active/open solicitations (use get_procurement_opportunities);
     state/local awards (federal only); contracts under $25K (USASpending threshold).
 
+    query is optional when naics_codes or geography already describe the search. If omitted,
+    the tool derives keywords from NAICS codes first, then geography.
     naics_codes common AEC values: ['237310'] highway, ['237110'] water/sewer line,
     ['237990'] other heavy civil (bridges/dams), ['541330'] engineering, ['541310'] architecture.
     date_from / date_to: ISO date strings (default: past 2 years through today).

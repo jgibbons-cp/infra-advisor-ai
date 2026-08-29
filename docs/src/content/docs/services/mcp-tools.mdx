@@ -51,6 +51,8 @@ Use EIA for comparable historical energy questions across states and fuel types.
 
 Open opportunities answer “what can we pursue?” Historical awards answer “who has won similar work?” For business-development research, awards often provide context before opportunity positioning. The .NET deterministic evaluator checks this order only when both tools were actually called.
 
+`get_contract_awards` can run when the agent already has NAICS codes or geography but no free-text query; it derives search keywords from NAICS first, then geography, while preserving explicit filters.
+
 ### Search versus drafting
 
 Search gathers evidence. Drafting formats supplied evidence into a known document shape. A safe chain is:

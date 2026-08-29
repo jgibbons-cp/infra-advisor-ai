@@ -4,6 +4,7 @@ All external HTTP calls are mocked with respx so no real credentials
 or network access are required (USASpending.gov is a public API — no auth needed).
 """
 
+import inspect
 import logging
 import os
 import sys
@@ -90,6 +91,23 @@ def _usaspending_response(awards: list) -> dict:
 # ---------------------------------------------------------------------------
 
 
+def test_contract_awards_input_allows_omitted_query():
+    inp = ContractAwardsInput(geography="Texas", naics_codes=["237990"], limit=10)
+
+    assert inp.query is None
+    assert inp.geography == "Texas"
+    assert inp.naics_codes == ["237990"]
+    assert inp.limit == 10
+
+
+def test_mcp_contract_awards_query_parameter_is_optional():
+    from main import get_contract_awards as mcp_get_contract_awards
+
+    query_param = inspect.signature(mcp_get_contract_awards).parameters["query"]
+
+    assert query_param.default is None
+
+
 async def test_successful_award_results():
     """Mock USASpending returning 2 awards. Assert both are normalized with the
     expected fields: recipient_name, award_amount_usd, _source, and a correct
@@ -152,6 +170,28 @@ async def test_geography_filter_narrows_results():
     assert len(locations) == 1
     assert locations[0]["country"] == "USA"
     assert locations[0]["state"] == "TX"
+
+
+async def test_omitted_query_falls_back_to_naics_terms_and_geography_filter():
+    captured_request_body: dict = {}
+
+    def capture_and_respond(request):
+        import json
+        captured_request_body.update(json.loads(request.content))
+        return Response(200, json=_usaspending_response([]))
+
+    with respx.mock as mock:
+        mock.post(USASPENDING_URL).mock(side_effect=capture_and_respond)
+
+        inp = ContractAwardsInput(geography="Texas", naics_codes=["237990"], limit=10)
+        result = await get_contract_awards(inp)
+
+    assert result == []
+    filters = captured_request_body["filters"]
+    assert filters["keywords"] == ["flood"]
+    assert filters["naics_codes"] == ["237990"]
+    assert filters["place_of_performance_locations"] == [{"country": "USA", "state": "TX"}]
+    assert captured_request_body["limit"] == 10
 
 
 async def test_api_error_returns_structured_error():

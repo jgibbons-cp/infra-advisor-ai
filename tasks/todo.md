@@ -351,3 +351,20 @@ The installed local Xcode 26.0.1 cannot create the signed iOS device IPA/dSYM be
 - Rebuilt `ObservationChecklist` as a page-scoped persistent field exercise with native check controls, visible progress, reset, and a completion reflection. Updated the trace viewer to be read-only and added selected-span inspection instead of editor behavior and mouse-only hover dependence.
 - Updated contributor instructions to require meaningful learner action when interactivity helps while explicitly preserving prose and ordered lists for simple sequences. Remaining text diagrams are candidates for topic-specific treatment, not an automatic React Flow migration.
 - The final site check built 66 pages, found zero broken internal links, and reported zero content errors or warnings. A Chrome audit completed 18 route/viewport checks at 320 px and 390 px with zero page overflow, successful tab changes, later-stage selection, field-exercise progress, reduced-motion behavior, light-theme rendering, and Enter-key activation of a focused graph stage.
+
+---
+
+# Optional contract awards query fallback
+
+## Plan
+
+- [x] Confirm the `get_contract_awards` MCP wrapper and `ContractAwardsInput` currently require `query`.
+- [x] Make `query` optional and derive fallback search text from explicit NAICS filters, then geography, then a broad infrastructure default.
+- [x] Add focused regression coverage for the omitted-query call shape.
+- [x] Update the public MCP tool guide and verify the MCP server tests as far as the sandbox dependencies allow.
+
+## Review
+
+- `get_contract_awards` now accepts omitted or blank `query` values in both the MCP wrapper and internal input model, deriving search text from NAICS codes first, then geography, then `infrastructure`.
+- Regression coverage checks the omitted-query model shape, the MCP wrapper default, and the USASpending request body for `geography="Texas"`, `naics_codes=["237990"]`, and `limit=10`.
+- Static verification passed with Python compilation, AST checks for the optional query default, and `git diff --check`. The targeted `uv run pytest -x tests/test_contract_awards.py` could not complete because the sandbox cannot download missing dependencies into the new MCP server virtualenv.
